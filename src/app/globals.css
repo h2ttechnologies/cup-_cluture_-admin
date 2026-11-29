@@ -644,3 +644,11 @@ textarea.input{height:auto;padding:10px 12px;resize:vertical}
 .alarm-actions .btn{height:44px;padding:0 18px;font-size:14.5px}
 .sound-unlock{position:fixed;z-index:85;left:50%;bottom:20px;transform:translateX(-50%);display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 18px;border:0;border-radius:24px;background:var(--brand);color:#fff;font-weight:650;font-size:14px;box-shadow:var(--shadow-lg);cursor:pointer;animation:rise .3s}
 @media (prefers-reduced-motion:reduce){.alarm-card.is-ringing,.alarm-card.is-ringing .alarm-bell{animation:none}}
+
+/* ---------- Manual orders page ---------- */
+.pos-page{padding:0;overflow:hidden;margin-bottom:22px}
+.pos-page .pos{height:min(640px,calc(100vh - 230px));min-height:460px}
+.pos-page-foot{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;padding:12px 18px;border-top:1px solid var(--line);background:var(--surface-2)}
+.manual-today .card-head{align-items:center;flex-wrap:wrap}
+.print-switch{display:inline-flex;align-items:center;gap:9px;height:38px;padding:0 14px;border:1px solid var(--line-2);border-radius:10px;background:var(--surface);font-size:13px;font-weight:600;color:var(--ink-2);cursor:pointer}
+@media (max-width:860px){.pos-page .pos{height:auto;min-height:0}}

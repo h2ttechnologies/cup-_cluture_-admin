@@ -2,7 +2,6 @@
 
 import { useMemo, useState } from "react";
 import { Ban, Bike, Check, ChefHat, Clock, Download, MapPin, MessageSquare, Phone, Plus, Printer, RefreshCw, Search, ShoppingBag, User, Utensils } from "lucide-react";
-import { NewOrder } from "./new-order";
 import { printKitchenTicket, printReceipt } from "./print";
 import type { Live } from "./admin-app";
 import { ACTIVE_ORDER, ORDER_STATUSES, customerNote, formatPrice, isAdminOrder, localDay, nextOrderStep, statusLabel, statusTone, tableInfo, timeAgo, type Row } from "./lib";
@@ -19,7 +18,6 @@ export function Orders({ live }: { live: Live }) {
   const [type, setType] = useState("all");
   const [openId, setOpenId] = useState<string | null>(null);
   const [spinning, setSpinning] = useState(false);
-  const [creating, setCreating] = useState(false);
   const toast = useToast();
 
   const groups: Record<Filter, (o: Row) => boolean> = {
@@ -52,7 +50,7 @@ export function Orders({ live }: { live: Live }) {
         actions={<>
           <button className="btn btn-ghost" onClick={async () => { setSpinning(true); await refresh(); setSpinning(false); }}><RefreshCw size={15} className={spinning ? "spin" : ""} /> Refresh</button>
           <a className="btn btn-ghost" href="/api/admin?resource=orders&format=csv"><Download size={15} /> Export CSV</a>
-          <button className="btn btn-primary" onClick={() => setCreating(true)}><Plus size={16} /> New order</button>
+          <button className="btn btn-primary" onClick={() => live.go("manual")}><Plus size={16} /> New order</button>
         </>} />
 
       <div className="toolbar">
@@ -86,19 +84,11 @@ export function Orders({ live }: { live: Live }) {
         </>}>
         {open && <OrderDetail order={open} onUpdate={(u) => updateOrder(open.id, u)} />}
       </Drawer>
-
-      <NewOrder open={creating} onClose={() => setCreating(false)} onCreated={async (order) => {
-        setCreating(false);
-        toast("ok", `Order ${order.order_number} created`);
-        await refresh();
-        setFilter("active");
-        setOpenId(order.id);
-      }} />
     </>
   );
 }
 
-function OrderDetail({ order, onUpdate }: { order: Row; onUpdate: (u: Row) => void }) {
+export function OrderDetail({ order, onUpdate }: { order: Row; onUpdate: (u: Row) => void }) {
   const steps = order.order_type === "Home Delivery"
     ? ["Order Placed", "Order Confirmed", "Preparing", "Out for Delivery", "Delivered"]
     : ["Order Placed", "Order Confirmed", "Preparing", "Ready for Pickup", "Delivered"];
@@ -160,7 +150,7 @@ function OrderDetail({ order, onUpdate }: { order: Row; onUpdate: (u: Row) => vo
 
 const TYPE_ICON: Record<string, typeof Utensils> = { "Dine In": Utensils, Takeaway: ShoppingBag, "Home Delivery": Bike };
 
-function OrderTicket({ order: o, onOpen, onUpdate }: { order: Row; onOpen: () => void; onUpdate: (u: Row) => void }) {
+export function OrderTicket({ order: o, onOpen, onUpdate }: { order: Row; onOpen: () => void; onUpdate: (u: Row) => void }) {
   const next = nextOrderStep(o);
   const table = o.order_type === "Dine In" ? tableInfo(o.table_number) : null;
   const Icon = TYPE_ICON[o.order_type] || ShoppingBag;

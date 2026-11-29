@@ -9,7 +9,7 @@ type Line = { product_id: string; name: string; price: number; quantity: number 
 const TYPES = [{ id: "Takeaway", label: "Takeaway" }, { id: "Dine In", label: "Dine in" }, { id: "Home Delivery", label: "Delivery" }];
 const METHODS = ["Cash", "UPI", "Card"];
 
-export function NewOrder({ open, onClose, onCreated }: { open: boolean; onClose: () => void; onCreated: (order: Row) => void }) {
+export function NewOrder({ open, onClose, onCreated, inline = false }: { open: boolean; onClose: () => void; onCreated: (order: Row) => void; inline?: boolean }) {
   const toast = useToast();
   const [products, setProducts] = useState<Row[]>([]);
   const [categories, setCategories] = useState<Array<{ id: string; name: string }>>([]);
@@ -80,16 +80,18 @@ export function NewOrder({ open, onClose, onCreated }: { open: boolean; onClose:
     } catch (e) { toast("error", e instanceof Error ? e.message : "Could not create the order."); } finally { setSaving(false); }
   }
 
-  return (
-    <Drawer open={open} onClose={onClose} wide title="New order" subtitle="For walk-in, phone and counter orders. Prices come from your menu."
-      footer={<>
-        <div className="foot-total"><span>{count} item{count === 1 ? "" : "s"}</span><strong>{formatPrice(total)}</strong></div>
-        <button className="btn btn-ghost" onClick={onClose}>Cancel</button>
-        <button className="btn btn-primary" onClick={submit} disabled={saving || !lines.length}>{saving ? <><Loader2 size={15} className="spin" /> Creating…</> : `Create order · ${formatPrice(total)}`}</button>
-      </>}>
+  const footer = <>
+    <div className="foot-total"><span>{count} item{count === 1 ? "" : "s"}</span><strong>{formatPrice(total)}</strong></div>
+    {inline
+      ? <button className="btn btn-ghost" onClick={reset} disabled={saving || (!lines.length && !name && !phone && !note)}>Clear</button>
+      : <button className="btn btn-ghost" onClick={onClose}>Cancel</button>}
+    <button className="btn btn-primary" onClick={submit} disabled={saving || !lines.length}>{saving ? <><Loader2 size={15} className="spin" /> Creating…</> : `Create order · ${formatPrice(total)}`}</button>
+  </>;
+
+  const body = (
       <div className="pos">
         <div className="pos-menu">
-          <label className="search"><Search size={15} /><input autoFocus value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search the menu" /></label>
+          <label className="search"><Search size={15} /><input autoFocus={!inline} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search the menu" /></label>
           <Chips value={cat} onChange={setCat} options={[{ id: "all", label: "All" }, ...categories.map((c) => ({ id: c.id, label: c.name }))]} />
           <div className="tile-grid pos-tiles">
             {shown.map((p) => {
@@ -159,6 +161,14 @@ export function NewOrder({ open, onClose, onCreated }: { open: boolean; onClose:
           </section>
         </div>
       </div>
+  );
+
+  // Full-page version, used by the Manual orders section.
+  if (inline) return <section className="card pos-page">{body}<footer className="pos-page-foot">{footer}</footer></section>;
+
+  return (
+    <Drawer open={open} onClose={onClose} wide title="New order" subtitle="For walk-in, phone and counter orders. Prices come from your menu." footer={footer}>
+      {body}
     </Drawer>
   );
 }

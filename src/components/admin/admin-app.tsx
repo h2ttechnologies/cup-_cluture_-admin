@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { BarChart3, CalendarDays, Coffee, ExternalLink, LayoutDashboard, LogOut, Menu as MenuIcon, Settings2, ShoppingBag, Armchair, X, Bell, BellOff, Printer, UserCog, Boxes, History, CalendarClock, Package, Tags, Factory } from "lucide-react";
+import { BarChart3, CalendarDays, Coffee, ExternalLink, LayoutDashboard, LogOut, Menu as MenuIcon, Settings2, ShoppingBag, Armchair, X, Bell, BellOff, Printer, UserCog, ClipboardList, Boxes, History, CalendarClock, Package, Tags, Factory } from "lucide-react";
 import { createClient } from "@/lib/supabase/browser";
 import { ACTIVE_ORDER, api, formatPrice, isAdminOrder, tableText, type Row } from "./lib";
 import { audioReady, chime, startAlarm, stopAlarm, unlockAudio } from "./alarm";
@@ -15,6 +15,7 @@ import { TablesSection } from "./tables";
 import { SettingsSection } from "./settings";
 import { Reports } from "./reports";
 import { TeamSection } from "./team";
+import { ManualOrders } from "./manual-orders";
 import { StockPage } from "./kitchen/stock";
 import { AdjustmentsPage } from "./kitchen/adjustments";
 import { ExpiryPage } from "./kitchen/expiry";
@@ -23,10 +24,11 @@ import { NamedListPage } from "./kitchen/lists";
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://cupculture.in";
 
-export type Section = "overview" | "orders" | "menu" | "reservations" | "tables" | "settings" | "reports" | "team" | "stock" | "adjustments" | "expiry" | "items" | "inv-categories" | "brands";
+export type Section = "overview" | "orders" | "manual" | "menu" | "reservations" | "tables" | "settings" | "reports" | "team" | "stock" | "adjustments" | "expiry" | "items" | "inv-categories" | "brands";
 const NAV: Array<{ id: Section; label: string; icon: typeof LayoutDashboard; group: string }> = [
   { id: "overview", label: "Overview", icon: LayoutDashboard, group: "Today" },
   { id: "orders", label: "Orders", icon: ShoppingBag, group: "Today" },
+  { id: "manual", label: "Manual orders", icon: ClipboardList, group: "Today" },
   { id: "reservations", label: "Reservations", icon: CalendarDays, group: "Today" },
   { id: "menu", label: "Menu items", icon: Coffee, group: "Manage" },
   { id: "tables", label: "Tables & hours", icon: Armchair, group: "Manage" },
@@ -207,6 +209,7 @@ function Shell({ adminName, email }: { adminName: string; email: string }) {
         <main className="content">
           {section === "overview" && <Overview live={live} adminName={adminName} />}
           {section === "orders" && <Orders live={live} />}
+          {section === "manual" && <ManualOrders live={live} />}
           {section === "reservations" && <Reservations live={live} />}
           {section === "menu" && <MenuSection />}
           {section === "tables" && <TablesSection />}
