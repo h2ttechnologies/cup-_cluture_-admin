@@ -66,7 +66,7 @@ export function NewOrder({ open, onClose, onCreated, inline = false }: { open: b
   const total = subtotal + tax + delivery - off;
   const count = lines.reduce((s, l) => s + l.quantity, 0);
 
-  function reset() { setLines([]); setName(""); setPhone(""); setAddress(""); setNote(""); setTable(""); setDiscount(""); setPaid(true); setMethod("Cash"); setQuery(""); }
+  function reset() { setLines([]); setName(""); setPhone(""); setAddress(""); setNote(""); setTable(""); setDiscount(""); setPaid(type !== "Dine In"); setMethod("Cash"); setQuery(""); }
 
   async function submit() {
     if (!lines.length) return toast("error", "Add at least one item.");
@@ -117,7 +117,7 @@ export function NewOrder({ open, onClose, onCreated, inline = false }: { open: b
         <div className="pos-side">
           <section>
             <h3>Order type</h3>
-            <div className="segmented full">{TYPES.map((t) => <button key={t.id} className={type === t.id ? "active" : ""} onClick={() => setType(t.id)}>{t.label}</button>)}</div>
+            <div className="segmented full">{TYPES.map((t) => <button key={t.id} className={type === t.id ? "active" : ""} onClick={() => { setType(t.id); setPaid(t.id !== "Dine In"); }}>{t.label}</button>)}</div>
             {type === "Dine In" && (tables.length
               ? <select className="input" value={table} onChange={(e) => setTable(e.target.value)} style={{ marginTop: 10 }}><option value="">Choose table (optional)</option>{tables.map((t) => <option key={t.id} value={t.table_number}>Table {t.table_number} · {t.capacity} seats</option>)}</select>
               : <input className="input" value={table} onChange={(e) => setTable(e.target.value)} placeholder="Table no. (optional)" style={{ marginTop: 10 }} />)}
@@ -149,7 +149,7 @@ export function NewOrder({ open, onClose, onCreated, inline = false }: { open: b
           <section>
             <h3>Payment</h3>
             <div className="segmented full">{METHODS.map((m) => <button key={m} className={method === m ? "active" : ""} onClick={() => setMethod(m)}>{m}</button>)}</div>
-            <label className="toggle-row plain"><div><strong>Paid now</strong><small>{paid ? "Counted in today’s revenue straight away" : "Mark it paid later from the order"}</small></div><Switch checked={paid} onChange={setPaid} label="Paid now" /></label>
+            <label className="toggle-row plain"><div><strong>Paid now</strong><small>{paid ? "Counted in today’s revenue straight away" : type === "Dine In" ? "Added to the table bill. Settle it in Table bills when they pay." : "Mark it paid later from the order"}</small></div><Switch checked={paid} onChange={setPaid} label="Paid now" /></label>
           </section>
 
           <section className="totals">

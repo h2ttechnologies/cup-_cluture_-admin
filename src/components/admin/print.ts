@@ -77,7 +77,7 @@ export { esc };
 export function printTableBill(b: TableBill) {
   const rows = b.items.map((i) => `<tr><td>${i.quantity} × ${esc(i.name)}</td><td>${formatPrice(i.unit_price * i.quantity)}</td></tr>`).join("");
   const nums = b.orders.map((o) => esc(o.order_number)).join(", ");
-  open(`Table ${b.number} bill`, `<h1>CUP CULTURE</h1><h2>TABLE ${esc(b.number)}</h2>${b.area ? `<p>${esc(b.area)}</p>` : ""}<p>${when(new Date().toISOString())}</p><p>Orders: ${nums}</p>${b.customers.length ? `<p>${esc(b.customers.join(", "))}</p>` : ""}
-<hr><table>${rows}</table><hr><table><tr><td>Subtotal</td><td>${formatPrice(b.subtotal)}</td></tr>${b.tax ? `<tr><td>Tax</td><td>${formatPrice(b.tax)}</td></tr>` : ""}${b.delivery ? `<tr><td>Delivery</td><td>${formatPrice(b.delivery)}</td></tr>` : ""}${b.discount > 0.5 ? `<tr><td>Discount</td><td>-${formatPrice(b.discount)}</td></tr>` : ""}<tr class="t"><td>TOTAL</td><td>${formatPrice(b.total)}</td></tr></table>
-<p>${b.orders.length} order${b.orders.length === 1 ? "" : "s"} · NOT PAID</p><hr><p>Thank you! Just what you needed.</p>`);
+  open(`Table ${b.number} bill`, `<h1>CUP CULTURE</h1><h2>TABLE ${esc(b.number)}</h2>${b.area ? `<p>${esc(b.area)}</p>` : ""}<p>${when(new Date().toISOString())}</p><p>Orders: ${nums}</p>${b.customer || b.phone ? `<p>${esc(b.customer)}${b.phone ? ` · ${esc(b.phone)}` : ""}</p>` : ""}
+<hr><table>${rows}</table><hr><table><tr><td>Subtotal</td><td>${formatPrice(b.subtotal)}</td></tr>${b.tax ? `<tr><td>Tax</td><td>${formatPrice(b.tax)}</td></tr>` : ""}${b.delivery ? `<tr><td>Delivery</td><td>${formatPrice(b.delivery)}</td></tr>` : ""}${b.discount > 0.5 ? `<tr><td>Discount</td><td>-${formatPrice(b.discount)}</td></tr>` : ""}<tr class="t"><td>TOTAL</td><td>${formatPrice(b.total)}</td></tr>${b.paid > 0 ? `<tr><td>Paid so far</td><td>-${formatPrice(b.paid)}</td></tr><tr class="t"><td>BALANCE</td><td>${formatPrice(b.due)}</td></tr>` : ""}</table>
+<p>${b.orders.length} order${b.orders.length === 1 ? "" : "s"} · ${b.due > 0 ? "TO PAY " + formatPrice(b.due) : "PAID"}</p><hr><p>Thank you! Just what you needed.</p>`);
 }

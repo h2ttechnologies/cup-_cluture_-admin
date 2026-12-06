@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BarChart3, CalendarDays, Coffee, ExternalLink, LayoutDashboard, LogOut, Menu as MenuIcon, Settings2, ShoppingBag, Armchair, X, Bell, BellOff, Printer, UserCog, ClipboardList, Receipt, Boxes, History, CalendarClock, Package, Tags, Factory } from "lucide-react";
 import { createClient } from "@/lib/supabase/browser";
-import { ACTIVE_ORDER, api, buildTableBills, formatPrice, isAdminOrder, tableKey, tableText, type Row } from "./lib";
+import { ACTIVE_ORDER, api, buildTableBills, billKey, formatPrice, isAdminOrder, tableText, type Row } from "./lib";
 import { audioReady, chime, startAlarm, stopAlarm, unlockAudio } from "./alarm";
 import { ConfirmProvider, ToastProvider, useToast } from "./ui";
 import { printReceipt, printTableBill } from "./print";
@@ -132,8 +132,8 @@ function Shell({ adminName, email }: { adminName: string; email: string }) {
       if (printing && current) {
         // At a table with other unpaid orders, print the combined table bill instead of just this order.
         const done = { ...current, ...updates };
-        const bill = done.order_type === "Dine In" && done.payment_status !== "paid"
-          ? buildTableBills(orders.map((o) => (o.id === id ? done : o))).find((b) => b.key === tableKey(done.table_number))
+        const bill = done.order_type === "Dine In"
+          ? buildTableBills(orders.map((o) => (o.id === id ? done : o))).find((b) => b.key === billKey(done))
           : undefined;
         if (bill && bill.orders.length > 1) printTableBill(bill); else printReceipt(done);
       }

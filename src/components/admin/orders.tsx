@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { Ban, Bike, Check, ChefHat, Clock, Download, MapPin, MessageSquare, Phone, Plus, Printer, RefreshCw, Search, ShoppingBag, User, Utensils, Receipt } from "lucide-react";
 import { printKitchenTicket, printReceipt } from "./print";
 import type { Live } from "./admin-app";
-import { ACTIVE_ORDER, ORDER_STATUSES, customerNote, formatPrice, isAdminOrder, localDay, nextOrderStep, statusLabel, statusTone, tableInfo, tableKey, timeAgo, buildTableBills, type Row, type TableBill } from "./lib";
+import { ACTIVE_ORDER, ORDER_STATUSES, customerNote, formatPrice, isAdminOrder, localDay, nextOrderStep, statusLabel, statusTone, tableInfo, billKey, timeAgo, buildTableBills, type Row, type TableBill } from "./lib";
 import { Chips, Drawer, Empty, PageHead, Pill, Skeleton, useConfirm, useToast } from "./ui";
 
 type Filter = "active" | "new" | "done" | "cancelled" | "all";
@@ -73,7 +73,7 @@ export function Orders({ live }: { live: Live }) {
 
       {!loaded ? <Skeleton rows={4} /> : list.length ? (
         <div className="ticket-grid">
-          {list.map((o) => <OrderTicket key={o.id} order={o} onOpen={() => setOpenId(o.id)} onUpdate={(u) => updateOrder(o.id, u)} tableBill={o.order_type === "Dine In" ? billByKey.get(tableKey(o.table_number)) : undefined} onTableBill={() => live.go("bills")} />)}
+          {list.map((o) => <OrderTicket key={o.id} order={o} onOpen={() => setOpenId(o.id)} onUpdate={(u) => updateOrder(o.id, u)} tableBill={o.order_type === "Dine In" ? billByKey.get(billKey(o)) : undefined} onTableBill={() => live.go("bills")} />)}
         </div>
       ) : <Empty icon={<ShoppingBag size={22} />} title={filter === "active" ? "No orders in progress" : "No orders here"}>{query || day || type !== "all" ? "Try clearing the search or filters." : "New orders appear automatically."}</Empty>}
 
@@ -189,8 +189,8 @@ export function OrderTicket({ order: o, onOpen, onUpdate, tableBill, onTableBill
         </div>
       </button>
 
-      {tableBill && tableBill.orders.length > 1 && o.payment_status !== "paid" && (
-        <button className="ticket-tablebill" onClick={onTableBill}><Receipt size={14} /> Table {tableBill.number} bill: {tableBill.orders.length} orders · <b>{formatPrice(tableBill.total)}</b><span>View →</span></button>
+      {tableBill && tableBill.orders.length > 1 && (
+        <button className="ticket-tablebill" onClick={onTableBill}><Receipt size={14} /> Table {tableBill.number} bill{tableBill.customer ? ` · ${tableBill.customer}` : ""}: {tableBill.orders.length} orders · <b>{formatPrice(tableBill.total)}</b>{tableBill.due > 0 && tableBill.due < tableBill.total ? ` (${formatPrice(tableBill.due)} to pay)` : tableBill.due === 0 ? " (paid)" : ""}<span>View →</span></button>
       )}
       <footer className="ticket-foot">
         <div className="ticket-total">

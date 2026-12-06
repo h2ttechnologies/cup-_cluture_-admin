@@ -84,12 +84,14 @@ export function tableInfo(raw?: string | null): { number: string; area: string }
 /** "Table 2 · Ground Floor" — readable one-line version of a stored table. */
 export const tableText = (raw?: string | null) => { const t = tableInfo(raw); return t ? `Table ${t.number}${t.area ? ` · ${t.area}` : ""}` : ""; };
 
-/* ---------- Table bills: unpaid dine-in orders at the same table, merged ---------- */
+/* ---------- Table bills: one running bill per table + customer ---------- */
 export type TableBill = {
   key: string; number: string; area: string;
+  customer: string; phone: string;
   orders: Row[];                         // oldest first
   items: Array<{ name: string; unit_price: number; quantity: number }>;
   subtotal: number; tax: number; delivery: number; discount: number; total: number;
+  paid: number; due: number;             // already paid vs still to pay
   customers: string[]; inProgress: number;
 };
 
@@ -99,13 +101,30 @@ export function tableKey(raw?: string | null) {
   return t ? `${t.number}`.toLowerCase() + "|" + t.area.toLowerCase().replace(/\s+/g, " ").trim() : "";
 }
 
-/** Today's unpaid, not-cancelled dine-in orders, grouped into one bill per table. */
+const GENERIC_NAMES = ["dine-in guest", "walk-in customer", "guest", ""];
+/** Same customer = same mobile number (last 10 digits); without a number, the same name. */
+export function customerKey(o: Row) {
+  const digits = String(o.customer_phone || "").replace(/\D/g, "");
+  if (digits.length >= 10) return "p:" + digits.slice(-10);
+  const name = String(o.customer_name || "").trim().toLowerCase().replace(/\s+/g, " ");
+  return GENERIC_NAMES.includes(name) ? "" : "n:" + name;
+}
+
+/** The bill an order belongs to: its table plus its customer. */
+export const billKey = (o: Row) => { const t = tableKey(o.table_number); return t ? `${t}#${customerKey(o)}` : ""; };
+
+/**
+ * Today's open dine-in visits, one bill per table + customer.
+ * An order is part of the open bill while it is unpaid, or paid but still being made.
+ * Once every order is paid and completed, the bill closes, so the next visit starts fresh.
+ */
 export function buildTableBills(orders: Row[], day = localDay(new Date())): TableBill[] {
   const groups = new Map<string, Row[]>();
   for (const o of orders) {
-    if (o.order_type !== "Dine In" || o.status === "Cancelled" || o.payment_status === "paid") continue;
+    if (o.order_type !== "Dine In" || o.status === "Cancelled") continue;
     if (localDay(o.created_at) !== day) continue;
-    const key = tableKey(o.table_number);
+    if (o.payment_status === "paid" && !ACTIVE_ORDER(o)) continue;
+    const key = billKey(o);
     if (!key) continue;
     groups.set(key, [...(groups.get(key) || []), o]);
   }
@@ -119,16 +138,21 @@ export function buildTableBills(orders: Row[], day = localDay(new Date())): Tabl
       cur.quantity += Number(i.quantity);
       merged.set(k, cur);
     }
-    const sum = (f: (o: Row) => number) => sorted.reduce((s, o) => s + f(o), 0);
-    const subtotal = sum((o) => Number(o.subtotal));
-    const tax = sum((o) => Number(o.tax_amount || 0));
-    const delivery = sum((o) => Number(o.delivery_charge || 0));
-    const total = sum((o) => Number(o.total_amount));
+    const sum = (list: Row[], f: (o: Row) => number) => list.reduce((s, o) => s + f(o), 0);
+    const subtotal = sum(sorted, (o) => Number(o.subtotal));
+    const tax = sum(sorted, (o) => Number(o.tax_amount || 0));
+    const delivery = sum(sorted, (o) => Number(o.delivery_charge || 0));
+    const total = sum(sorted, (o) => Number(o.total_amount));
+    const paid = sum(sorted.filter((o) => o.payment_status === "paid"), (o) => Number(o.total_amount));
+    const named = sorted.find((o) => customerKey(o)) || sorted[0];
     return {
-      key, number: t.number, area: t.area, orders: sorted, items: [...merged.values()],
+      key, number: t.number, area: t.area,
+      customer: named.customer_name || "", phone: sorted.find((o) => o.customer_phone)?.customer_phone || "",
+      orders: sorted, items: [...merged.values()],
       subtotal, tax, delivery, discount: Math.max(0, subtotal + tax + delivery - total), total,
+      paid, due: Math.max(0, total - paid),
       customers: [...new Set(sorted.map((o) => o.customer_name).filter(Boolean))],
       inProgress: sorted.filter(ACTIVE_ORDER).length,
     };
-  }).sort((a, b) => a.number.localeCompare(b.number, undefined, { numeric: true }));
+  }).sort((a, b) => a.number.localeCompare(b.number, undefined, { numeric: true }) || a.customer.localeCompare(b.customer));
 }
