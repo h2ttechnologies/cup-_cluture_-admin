@@ -83,3 +83,52 @@ export function tableInfo(raw?: string | null): { number: string; area: string }
 }
 /** "Table 2 · Ground Floor" — readable one-line version of a stored table. */
 export const tableText = (raw?: string | null) => { const t = tableInfo(raw); return t ? `Table ${t.number}${t.area ? ` · ${t.area}` : ""}` : ""; };
+
+/* ---------- Table bills: unpaid dine-in orders at the same table, merged ---------- */
+export type TableBill = {
+  key: string; number: string; area: string;
+  orders: Row[];                         // oldest first
+  items: Array<{ name: string; unit_price: number; quantity: number }>;
+  subtotal: number; tax: number; delivery: number; discount: number; total: number;
+  customers: string[]; inProgress: number;
+};
+
+/** Same table = same table number and floor/area, ignoring "Table" and spacing. */
+export function tableKey(raw?: string | null) {
+  const t = tableInfo(raw);
+  return t ? `${t.number}`.toLowerCase() + "|" + t.area.toLowerCase().replace(/\s+/g, " ").trim() : "";
+}
+
+/** Today's unpaid, not-cancelled dine-in orders, grouped into one bill per table. */
+export function buildTableBills(orders: Row[], day = localDay(new Date())): TableBill[] {
+  const groups = new Map<string, Row[]>();
+  for (const o of orders) {
+    if (o.order_type !== "Dine In" || o.status === "Cancelled" || o.payment_status === "paid") continue;
+    if (localDay(o.created_at) !== day) continue;
+    const key = tableKey(o.table_number);
+    if (!key) continue;
+    groups.set(key, [...(groups.get(key) || []), o]);
+  }
+  return [...groups.entries()].map(([key, list]) => {
+    const sorted = [...list].sort((a, b) => +new Date(a.created_at) - +new Date(b.created_at));
+    const t = tableInfo(sorted[0].table_number)!;
+    const merged = new Map<string, { name: string; unit_price: number; quantity: number }>();
+    for (const o of sorted) for (const i of o.order_items || []) {
+      const k = `${i.product_name}|${Number(i.unit_price)}`;
+      const cur = merged.get(k) || { name: i.product_name, unit_price: Number(i.unit_price), quantity: 0 };
+      cur.quantity += Number(i.quantity);
+      merged.set(k, cur);
+    }
+    const sum = (f: (o: Row) => number) => sorted.reduce((s, o) => s + f(o), 0);
+    const subtotal = sum((o) => Number(o.subtotal));
+    const tax = sum((o) => Number(o.tax_amount || 0));
+    const delivery = sum((o) => Number(o.delivery_charge || 0));
+    const total = sum((o) => Number(o.total_amount));
+    return {
+      key, number: t.number, area: t.area, orders: sorted, items: [...merged.values()],
+      subtotal, tax, delivery, discount: Math.max(0, subtotal + tax + delivery - total), total,
+      customers: [...new Set(sorted.map((o) => o.customer_name).filter(Boolean))],
+      inProgress: sorted.filter(ACTIVE_ORDER).length,
+    };
+  }).sort((a, b) => a.number.localeCompare(b.number, undefined, { numeric: true }));
+}

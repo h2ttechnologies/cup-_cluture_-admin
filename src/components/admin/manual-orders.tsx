@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Ban, ChefHat, ClipboardList, Printer } from "lucide-react";
 import type { Live } from "./admin-app";
-import { ACTIVE_ORDER, formatPrice, isAdminOrder, localDay, nextOrderStep, type Row } from "./lib";
+import { ACTIVE_ORDER, buildTableBills, formatPrice, isAdminOrder, localDay, nextOrderStep, tableKey, type Row } from "./lib";
 import { NewOrder } from "./new-order";
 import { OrderDetail, OrderTicket } from "./orders";
 import { printKitchenTicket, printReceipt } from "./print";
@@ -29,6 +29,7 @@ export function ManualOrders({ live }: { live: Live }) {
   const valid = manualToday.filter((o) => o.status !== "Cancelled");
   const sales = valid.reduce((s, o) => s + Number(o.total_amount), 0);
   const open = orders.find((o) => o.id === openId) || null;
+  const billByKey = useMemo(() => new Map(buildTableBills(orders).map((b) => [b.key, b])), [orders]);
 
   async function created(order: Row) {
     toast("ok", `Order ${order.order_number} created${printOnCreate ? " · printing bill" : ""}`);
@@ -58,7 +59,7 @@ export function ManualOrders({ live }: { live: Live }) {
         </header>
         {list.length ? (
           <div className="ticket-grid">
-            {list.map((o) => <OrderTicket key={o.id} order={o} onOpen={() => setOpenId(o.id)} onUpdate={(u) => updateOrder(o.id, u)} />)}
+            {list.map((o) => <OrderTicket key={o.id} order={o} onOpen={() => setOpenId(o.id)} onUpdate={(u) => updateOrder(o.id, u)} tableBill={o.order_type === "Dine In" ? billByKey.get(tableKey(o.table_number)) : undefined} onTableBill={() => live.go("bills")} />)}
           </div>
         ) : <Empty icon={<ClipboardList size={22} />} title={manualToday.length ? "Nothing here" : "No manual orders yet today"}>{manualToday.length ? "Try another tab." : "Orders you create above appear here."}</Empty>}
       </section>

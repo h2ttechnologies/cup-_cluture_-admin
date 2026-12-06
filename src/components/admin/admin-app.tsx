@@ -1,12 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { BarChart3, CalendarDays, Coffee, ExternalLink, LayoutDashboard, LogOut, Menu as MenuIcon, Settings2, ShoppingBag, Armchair, X, Bell, BellOff, Printer, UserCog, ClipboardList, Boxes, History, CalendarClock, Package, Tags, Factory } from "lucide-react";
+import { BarChart3, CalendarDays, Coffee, ExternalLink, LayoutDashboard, LogOut, Menu as MenuIcon, Settings2, ShoppingBag, Armchair, X, Bell, BellOff, Printer, UserCog, ClipboardList, Receipt, Boxes, History, CalendarClock, Package, Tags, Factory } from "lucide-react";
 import { createClient } from "@/lib/supabase/browser";
-import { ACTIVE_ORDER, api, formatPrice, isAdminOrder, tableText, type Row } from "./lib";
+import { ACTIVE_ORDER, api, buildTableBills, formatPrice, isAdminOrder, tableKey, tableText, type Row } from "./lib";
 import { audioReady, chime, startAlarm, stopAlarm, unlockAudio } from "./alarm";
 import { ConfirmProvider, ToastProvider, useToast } from "./ui";
-import { printReceipt } from "./print";
+import { printReceipt, printTableBill } from "./print";
 import { Overview } from "./overview";
 import { Orders } from "./orders";
 import { MenuSection } from "./menu";
@@ -16,6 +16,7 @@ import { SettingsSection } from "./settings";
 import { Reports } from "./reports";
 import { TeamSection } from "./team";
 import { ManualOrders } from "./manual-orders";
+import { TableBills } from "./table-bills";
 import { StockPage } from "./kitchen/stock";
 import { AdjustmentsPage } from "./kitchen/adjustments";
 import { ExpiryPage } from "./kitchen/expiry";
@@ -24,11 +25,12 @@ import { NamedListPage } from "./kitchen/lists";
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://cupculture.in";
 
-export type Section = "overview" | "orders" | "manual" | "menu" | "reservations" | "tables" | "settings" | "reports" | "team" | "stock" | "adjustments" | "expiry" | "items" | "inv-categories" | "brands";
+export type Section = "overview" | "orders" | "manual" | "bills" | "menu" | "reservations" | "tables" | "settings" | "reports" | "team" | "stock" | "adjustments" | "expiry" | "items" | "inv-categories" | "brands";
 const NAV: Array<{ id: Section; label: string; icon: typeof LayoutDashboard; group: string }> = [
   { id: "overview", label: "Overview", icon: LayoutDashboard, group: "Today" },
   { id: "orders", label: "Orders", icon: ShoppingBag, group: "Today" },
   { id: "manual", label: "Manual orders", icon: ClipboardList, group: "Today" },
+  { id: "bills", label: "Table bills", icon: Receipt, group: "Today" },
   { id: "reservations", label: "Reservations", icon: CalendarDays, group: "Today" },
   { id: "menu", label: "Menu items", icon: Coffee, group: "Manage" },
   { id: "tables", label: "Tables & hours", icon: Armchair, group: "Manage" },
@@ -127,7 +129,14 @@ function Shell({ adminName, email }: { adminName: string; email: string }) {
     try {
       await api("PATCH", "", { resource: "orders", id, ...updates });
       toast("ok", updates.status ? `Order moved to “${updates.status === "Delivered" ? "Completed" : updates.status}”${printing ? " · printing bill" : ""}` : updates.payment_status === "paid" ? "Payment marked as received" : "Payment marked as not received");
-      if (printing && current) printReceipt({ ...current, ...updates });
+      if (printing && current) {
+        // At a table with other unpaid orders, print the combined table bill instead of just this order.
+        const done = { ...current, ...updates };
+        const bill = done.order_type === "Dine In" && done.payment_status !== "paid"
+          ? buildTableBills(orders.map((o) => (o.id === id ? done : o))).find((b) => b.key === tableKey(done.table_number))
+          : undefined;
+        if (bill && bill.orders.length > 1) printTableBill(bill); else printReceipt(done);
+      }
     }
     catch (e) { setOrders(before); toast("error", e instanceof Error ? e.message : "Could not update the order."); }
   }, [orders, toast]);
@@ -150,7 +159,8 @@ function Shell({ adminName, email }: { adminName: string; email: string }) {
     const check = () => fetch("/api/admin/inventory?resource=summary", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((j) => j && setKitchen({ low: j.low || 0, expiring: j.expiring || 0 })).catch(() => {});
     check(); const t = window.setInterval(check, 60000); return () => window.clearInterval(t);
   }, [section]);
-  const badges: Partial<Record<Section, number>> = { orders: activeOrders, reservations: pendingBookings, stock: kitchen.low, expiry: kitchen.expiring };
+  const openTables = buildTableBills(orders).length;
+  const badges: Partial<Record<Section, number>> = { orders: activeOrders, bills: openTables, reservations: pendingBookings, stock: kitchen.low, expiry: kitchen.expiring };
   const live: Live = { orders, reservations, loaded, refresh, updateOrder, updateReservation, go };
 
   async function signOut() { try { await createClient().auth.signOut(); } finally { window.location.href = "/login"; } }
@@ -210,6 +220,7 @@ function Shell({ adminName, email }: { adminName: string; email: string }) {
           {section === "overview" && <Overview live={live} adminName={adminName} />}
           {section === "orders" && <Orders live={live} />}
           {section === "manual" && <ManualOrders live={live} />}
+          {section === "bills" && <TableBills live={live} />}
           {section === "reservations" && <Reservations live={live} />}
           {section === "menu" && <MenuSection />}
           {section === "tables" && <TablesSection />}
